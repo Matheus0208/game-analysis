@@ -3,3 +3,12 @@ __pycache__/
 *.pyc
 .venv/
 data/
+# Configuracoes da IDE
+.idea/
+
+# Arquivos temporarios do dashboard
+rawg-streamlit-dashboard.zip
+rawg-streamlit-dashboard/
+
+# Amostras locais
+rawg-details-sample.jsonl
