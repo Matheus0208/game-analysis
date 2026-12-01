@@ -1,179 +1,172 @@
-# 🎮 AWS Game Analysis
+# 🎮 RAWG Game Analytics | AWS Data Pipeline
 
-Pipeline de engenharia de dados que coleta, processa e analisa dados e avaliações de jogos da [RAWG](https://rawg.io/apidocs) usando **Python**, **SQL** e serviços **serverless da AWS**.
+Pipeline de **Engenharia de Dados em lote** que coleta informações de jogos da [RAWG](https://rawg.io/apidocs), organiza dados no Amazon S3 e disponibiliza indicadores em um dashboard desenvolvido com **Streamlit + Plotly**.
 
-> 🚧 **Projeto em desenvolvimento.** O status de cada etapa está no [Roadmap](#-roadmap).
+**Status:** pipeline de ingestão e transformação validado, orquestração diária ativa e dashboard local funcional. O projeto continua em evolução, principalmente na automação de testes, infraestrutura como código e ampliação das análises.
 
----
+## 🎯 Objetivo
 
-## 📌 Objetivo
+Transformar registros de jogos em indicadores para investigar:
 
-Construir um pipeline em lote, de ponta a ponta, que transforma dados brutos de jogos em tabelas analíticas capazes de responder:
+- Quais gêneros têm maiores notas médias?
+- Quais jogos são mais populares e quais possuem maior proporção de registros marcados como abandonados?
+- Quais desenvolvedoras se destacam por quantidade de jogos, avaliações e popularidade?
+- Como os jogos classificados como **pagos**, **gratuitos** e **mistos** se comparam?
 
-1. Jogos gratuitos são mais bem avaliados que os pagos?
-2. Qual gênero é o mais bem avaliado entre os lançamentos recentes?
-3. Quais desenvolvedoras e publicadoras têm a melhor média de avaliação?
-4. Jogos gratuitos são mais abandonados que os pagos?
-5. Quais gêneros estão perdendo espaço ao longo dos anos?
-6. Em quais gêneros a crítica e os jogadores mais discordam?
+**Análises futuras:** evolução histórica de popularidade por gênero, divergência entre notas da comunidade e da crítica, e dados de publicadoras.
 
-## 🗂️ Fonte de dados
-
-| Endpoint da RAWG | O que fornece | Frequência |
-|---|---|---|
-| `/games` | Gêneros, tags, nota dos usuários, quantidade de avaliações, Metacritic, status dos jogadores (jogando, zerado, abandonado...) e data de lançamento | Semanal (fotografia completa) |
-| `/games/{id}` | Desenvolvedoras e publicadoras | Só para jogos novos ou atualizados |
-
-### Limitações conhecidas
-
-- As avaliações e os status refletem os usuários da RAWG, uma base menor e diferente das lojas.
-- A tag *Free to Play* é atribuída pela comunidade e pode ter falhas.
-- Os status de jogo (abandonado, zerado) são declarados pelos usuários, não medidos.
-
-## 🏗️ Arquitetura
-
-O projeto segue a **arquitetura medallion**, com os dados organizados em três camadas no Amazon S3:
+## 🏗️ Arquitetura implementada
 
 ```mermaid
-flowchart LR
-    A[API da RAWG] --> B[AWS Lambda<br/>imagem Docker no ECR]
-    B --> C[(S3 Bronze<br/>JSON bruto)]
-    C --> D[AWS Glue<br/>PySpark]
-    D --> E[(S3 Silver<br/>Parquet limpo)]
-    E --> F[Amazon Athena<br/>SQL]
-    F --> G[(S3 Gold<br/>tabelas analíticas)]
-    G --> H[Dashboard]
-
-    I[EventBridge] -.agenda.-> J[Step Functions]
-    J -.orquestra.-> B
-    J -.orquestra.-> D
-    J -.orquestra.-> F
+flowchart TD
+    EB[EventBridge Scheduler<br/>Diariamente às 08h — America/Sao_Paulo] --> SF[AWS Step Functions]
+    SF --> L[AWS Lambda — RAWG API]
+    L --> B[(S3 Bronze<br/>JSONL: lista e detalhes)]
+    B --> G1[AWS Glue — jogos e gêneros]
+    G1 --> S1[(S3 Silver<br/>games e game_genres<br/>Parquet por dt)]
+    S1 --> A[Glue Data Catalog / Athena<br/>MSCK REPAIR]
+    A --> G2[AWS Glue — desenvolvedoras]
+    B --> G2
+    G2 --> S2[(S3 Silver<br/>game_developers<br/>snapshot Parquet)]
+    S1 --> V[Views analíticas Athena<br/>rawg_gold]
+    S2 --> V
+    R[(CSV de monetização<br/>S3 + Athena)] --> V
+    V --> D[Streamlit + Plotly<br/>dashboard local]
 ```
 
-| Camada | Conteúdo | Por quê |
+A Step Functions coordena as tarefas **em sequência**: coleta RAWG → transformação de jogos/gêneros → registro das partições → transformação de desenvolvedoras. Os dados analíticos são consultados por views do Athena; **não existe, por enquanto, uma camada Gold inteiramente materializada em Parquet**.
+
+### Camadas
+
+| Camada | Implementação | Papel |
 |---|---|---|
-| **Bronze** | JSON exatamente como veio da API | Permite reprocessar sem chamar a API de novo e serve de auditoria |
-| **Silver** | Dados limpos, sem duplicatas, tipados, em Parquet | Fonte da verdade confiável para qualquer análise |
-| **Gold** | Tabelas de negócio em esquema estrela | Respondem diretamente às perguntas do projeto e alimentam o dashboard |
+| Bronze | S3, arquivos JSONL de `/games` e `/games/{id}` | Preservar dados brutos e histórico de coletas |
+| Silver | Glue PySpark, Parquet no S3 | Tratar tipos, deduplicar e organizar jogos, gêneros e desenvolvedoras |
+| Gold | Views SQL no Athena + CSV de referência em S3 | Indicadores e classificação de monetização para consumo analítico |
+| Visualização | Streamlit, Plotly e boto3 | Dashboard local com consultas Athena e filtros interativos |
 
-### Principais decisões técnicas
+## 🔄 Atualização dos dados
 
-- **Processamento em lote, não streaming:** as perguntas do projeto não exigem dados em tempo real, e uma coleta diária é suficiente e muito mais barata.
-- **Serverless:** Lambda, Glue e Athena são cobrados por uso. Sem servidores ligados 24 horas, o custo do projeto fica próximo de zero.
-- **Parquet particionado:** o Athena cobra pelo volume de dados lidos; o formato colunar e as partições reduzem drasticamente esse volume.
-- **Lambda com imagem Docker:** o mesmo ambiente testado localmente vai para produção, sem depender do limite de tamanho do pacote zip da Lambda.
-- **Fotografias semanais:** salvar a lista completa de jogos toda semana, particionada por data, cria um histórico próprio para analisar tendências.
-- **Athena em vez de Redshift:** atende ao volume do projeto sem o custo de um data warehouse dedicado.
+- **Agendamento ativo:** `rawg-pipeline-schedule`, todos os dias às **08:00** no fuso `America/Sao_Paulo`.
+- **Orquestração:** máquina `rawg-bronze-silver-pipeline` (AWS Step Functions).
+- **Coleta:** lista de jogos da RAWG ordenada por adições, com configuração de **2 páginas de 40 jogos**. O conjunto coletado pode mudar conforme os resultados da API.
+- **Detalhes:** `/games/{id}` é consultado de maneira incremental para jogos novos ou atualizados; o controle fica no S3.
+- **Silver de jogos/gêneros:** cada execução reprocessa somente a partição `dt` recebida, preservando outras datas.
+- **Silver de desenvolvedoras:** lê o histórico de detalhes, mantém o registro mais recente de cada jogo e recria um snapshot Parquet.
+- **Athena:** as views `games_latest` e `game_genres_latest` evitam contagens repetidas entre coletas; o dashboard relê as views após expirar o cache ou quando o usuário solicitar atualização.
 
-## 🧰 Tecnologias
+> Os testes manuais de ponta a ponta passaram, incluindo o Glue de desenvolvedoras. A verificação contínua das execuções agendadas, alertas e recuperações automáticas ainda pode ser ampliada.
 
-| Categoria | Ferramentas |
+## 📊 Modelo analítico
+
+**Tabelas Silver (`rawg_silver`):**
+
+- `games`: dados dos jogos e status, particionados por data de ingestão.
+- `game_genres`: relacionamento jogo ↔ gênero, também particionado por data.
+- `game_developers`: relacionamento jogo ↔ desenvolvedora, em snapshot não particionado.
+
+**Views e referência Gold (`rawg_gold`):**
+
+| Objeto | Finalidade |
 |---|---|
-| Linguagens | Python 3.13, SQL |
-| Bibliotecas | requests, boto3, pandas, pyarrow |
-| Armazenamento | Amazon S3 |
-| Processamento | AWS Lambda, AWS Glue |
-| Consulta | Amazon Athena, AWS Glue Data Catalog |
-| Orquestração | Amazon EventBridge, AWS Step Functions |
-| Contêineres | Docker, Docker Compose, Amazon ECR |
-| Monitoramento | Amazon CloudWatch, Amazon SNS |
+| `games_latest` | Versão mais recente de cada jogo |
+| `game_genres_latest` | Gêneros associados à data da versão mais recente do jogo |
+| `genre_ranking` | Ranking de gêneros por notas e quantidade de títulos |
+| `game_abandonment` | Indicador de marcações de abandono |
+| `game_popularity` | Ranking por adições em bibliotecas RAWG |
+| `developer_ranking` | Ranking de desenvolvedoras |
+| `game_monetization` | Referência externa de monetização, importada de CSV no S3 |
+| `monetization_comparison` | Comparação de categorias de monetização |
+| `dashboard_games` | Uma linha por jogo para filtros e visualizações |
 
-## 📁 Estrutura do projeto
+O arquivo-fonte da classificação está em [`reference/monetization/`](reference/monetization/). A view de consolidação usada no dashboard também está documentada em [`dashboard/sql/create_dashboard_games.sql`](dashboard/sql/create_dashboard_games.sql).
 
-```
-aws-game-analysis/
-├── ingestion/          # Coleta das APIs → camada bronze (Lambdas)
-├── transformation/     # Jobs do Glue: bronze → silver
-├── sql/                # DDL das tabelas e consultas da camada gold
-├── infra/              # Definição da infraestrutura AWS
-├── tests/              # Testes automatizados
-├── docs/               # Diagramas, prints e documentação
-├── Dockerfile          # Ambiente de desenvolvimento
-├── docker-compose.yml  # Sobe o ambiente local
-├── requirements.txt    # Dependências Python com versões fixas
-├── .env                # Configurações locais (não versionado)
-├── .gitignore
-└── .dockerignore
-```
+### Definições e cuidados com as métricas
 
-## 🚀 Como rodar localmente
+- **Nota RAWG:** média simples das avaliações dos jogos da categoria; não representa a opinião de todos os jogadores.
+- **Popularidade (`added`):** quantidade de adições às bibliotecas RAWG, **não usuários únicos**.
+- **Abandono registrado:** `100 × status_dropped / added`. É a proporção de registros com status *dropped* em relação às adições, **não uma taxa real de churn**.
+- **Monetização:** classificação manual por plataforma (`pago`, `gratuito`, `misto`); títulos sem classificação ficam separados.
+- **Gêneros e desenvolvedoras:** um jogo pode participar de vários grupos; os totais de grupos não são mutuamente exclusivos.
+- **Amostra:** as análises refletem os títulos coletados pelo pipeline, não todo o catálogo RAWG. As datas de lançamento da amostra não equivalem a uma série histórica representativa do mercado.
 
-### Pré-requisitos
+### Recorte validado em dezembro de 2026
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (no Windows, com WSL2 ativado)
-- [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
-- Uma conta AWS com um usuário IAM e chave de acesso
+Na validação inicial, foram encontrados **80 jogos únicos**, **191 relações jogo–gênero** e **158 relações jogo–desenvolvedora**, envolvendo **105 desenvolvedoras**. A classificação externa de monetização contemplava **77 jogos** (68 pagos, 5 gratuitos, 4 mistos), com **3 pendentes**. Esses números são um recorte temporal e podem variar nas próximas coletas.
 
-### Passo a passo
+## 🖥️ Dashboard Streamlit
 
-1. **Clone o repositório**
+O dashboard local está em [`dashboard/`](dashboard/) e contém quatro seções:
 
-   ```bash
-   git clone <url-do-repositorio>
-   cd aws-game-analysis
-   ```
+1. **Visão geral:** quantidade de jogos, nota média, adições e lançamentos por ano.
+2. **Popularidade e abandono:** rankings dos títulos da amostra.
+3. **Gêneros e desenvolvedoras:** rankings com filtros mínimos de quantidade de jogos.
+4. **Monetização:** comparação entre grupos pagos, gratuitos e mistos.
 
-2. **Configure as credenciais da AWS na sua máquina**
+Os filtros por nome, ano e monetização são locais no conjunto carregado. **Os rankings agregados de gêneros e desenvolvedoras exibem a amostra completa e não recebem esses filtros**, como indicado na interface.
 
-   ```bash
-   aws configure
-   ```
+### Executar localmente (Windows / PowerShell)
 
-   As credenciais ficam na pasta `~/.aws`, que é montada no contêiner apenas para leitura. Elas nunca entram na imagem nem no repositório.
+Pré-requisitos: Python, AWS CLI configurado com permissão para consultar Athena, Glue Data Catalog e arquivos necessários no S3; acesso à região `us-east-1`.
 
-3. **Crie o arquivo `.env`** na raiz do projeto (pode começar vazio).
-
-4. **Suba o ambiente**
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-5. **Entre no contêiner**
-
-   ```bash
-   docker compose exec dev bash
-   ```
-
-6. **Teste a conexão com a AWS**
-
-   ```bash
-   python -c "import boto3; print(boto3.client('sts').get_caller_identity())"
-   ```
-
-   A resposta deve mostrar o ARN do seu usuário IAM.
-
-Para desligar o ambiente:
-
-```bash
-docker compose down
+```powershell
+git clone https://github.com/Matheus0208/game-analysis.git
+cd game-analysis
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\dashboard\requirements.txt
+aws sts get-caller-identity
+.\.venv\Scripts\python.exe -m streamlit run .\dashboard\app.py
 ```
 
-## 🔐 Segurança
+Abra `http://localhost:8501` caso o navegador não seja aberto automaticamente.
 
-- Credenciais da AWS ficam apenas em `~/.aws` na máquina local.
-- O `.env` está no `.gitignore` e no `.dockerignore`, então não vai para o GitHub nem para a imagem.
-- A chave da API da RAWG fica no `.env` localmente e em variável de ambiente na Lambda, nunca no código.
-- O pipeline usa um usuário IAM dedicado, nunca a conta root.
+**Importante:** o dashboard exige as views e as tabelas criadas previamente na conta AWS. O repositório **não provisiona automaticamente a infraestrutura**. Se necessário, execute a view de consolidação em `dashboard/sql/create_dashboard_games.sql` no Athena antes de iniciar o app.
+
+Os parâmetros opcionais `AWS_REGION`, `ATHENA_WORKGROUP` e `ATHENA_OUTPUT` são explicados em [`dashboard/README.md`](dashboard/README.md). O cache é de **1 hora**, com atualização manual pela interface.
+
+## 📁 Organização do repositório
+
+```text
+game-analysis/
+├── ingestion/rawg/                     # Cliente RAWG e Lambda
+├── transformation/                    # Scripts PySpark para AWS Glue
+│   ├── rawg_silver_incremental.py
+│   └── rawg_developers_silver.py
+├── dashboard/                         # Streamlit + Plotly + SQL da view consolidada
+│   ├── app.py
+│   ├── requirements.txt
+│   ├── README.md
+│   └── sql/create_dashboard_games.sql
+├── reference/monetization/            # CSV de referência classificado
+├── Dockerfile                         # Ambiente local de desenvolvimento
+├── docker-compose.yml
+├── requirements.txt
+└── .gitignore
+```
+
+## 🔐 Segurança e custos
+
+- Não commitar `.env`, chaves AWS, tokens RAWG ou credenciais presentes em `~/.aws`.
+- Usar perfis IAM com permissões mínimas; proteger acessos ao S3, Athena e à execução dos jobs.
+- O dashboard é executado localmente e **não exige assinatura do AWS Quick / Quick Sight**.
+- AWS Lambda, Glue, S3, Athena, Step Functions e EventBridge podem gerar cobranças conforme o uso. A consulta ao Athena e a execução do Glue têm custos independentes do Streamlit.
+- Evitar publicar o aplicativo com credenciais embutidas ou expor uma conta AWS em um serviço de hospedagem pública.
 
 ## 🗺️ Roadmap
 
-- [x] Definir objetivo, fontes de dados e arquitetura
-- [x] Ambiente de desenvolvimento com Docker
-- [x] Configuração da conta AWS (orçamento, buckets S3, ECR, IAM)
-- [ ] Ingestão da API da RAWG → bronze
-- [ ] Transformação com Glue → silver
-- [ ] Modelagem em esquema estrela e tabelas gold no Athena
-- [ ] Orquestração com Step Functions e EventBridge
-- [ ] Validações de qualidade de dados e monitoramento
-- [ ] Dashboard
-- [ ] CI/CD com GitHub Actions
-- [ ] Infraestrutura como código
+- [x] Ingestão RAWG → Bronze no S3
+- [x] Transformações Glue → Silver (jogos, gêneros e desenvolvedoras)
+- [x] Data Catalog e consultas Athena
+- [x] Views Gold e referência de monetização
+- [x] Orquestração Step Functions + EventBridge Scheduler
+- [x] Dashboard Streamlit local, validado em quatro seções
+- [ ] Versionar definições completas das views, jobs e máquina de estados para facilitar reprodução
+- [ ] Implementar testes automatizados, monitoramento de falhas e notificações
+- [ ] Adicionar integração/entrega contínua (CI/CD)
+- [ ] Criar infraestrutura como código (IaC)
+- [ ] Ampliar análises: publicadoras, tendências históricas e divergência entre crítica e usuários
+- [ ] Planejar demonstração pública segura e com custo controlado
 
-## 💰 Custos
+## 👨‍💻 Autor
 
-O projeto é desenhado para ter custo mínimo: serviços cobrados por uso, dados em Parquet particionado e um alerta de orçamento configurado no AWS Budgets.
-
-## 👤 Autor
-
-**Matheus** — [LinkedIn](#) · [GitHub](#)
+Desenvolvido por **Matheus**. Repositório: [Matheus0208/game-analysis](https://github.com/Matheus0208/game-analysis).
