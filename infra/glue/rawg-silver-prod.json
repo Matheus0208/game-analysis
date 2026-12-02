@@ -1,0 +1,11 @@
+﻿{
+    "name":  "rawg-silver-prod",
+    "glue_version":  "5.0",
+    "role":  "arn:aws:iam::640721113748:role/role-glue-transformation",
+    "script_location":  "s3://aws-glue-assets-640721113748-us-east-1/scripts/rawg-silver-prod.py",
+    "worker_type":  "G.1X",
+    "number_of_workers":  2,
+    "max_concurrent_runs":  1,
+    "default_input":  "s3://amzn-s3-games/bronze/rawg/game_list/dt=2026-10-30/",
+    "default_output":  "s3://amzn-s3-games/silver/rawg/"
+}
