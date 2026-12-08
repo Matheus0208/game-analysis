@@ -154,18 +154,26 @@ game-analysis/
 
 ## 🗺️ Roadmap
 
-- [x] Ingestão RAWG → Bronze no S3
-- [x] Transformações Glue → Silver (jogos, gêneros e desenvolvedoras)
-- [x] Data Catalog e consultas Athena
-- [x] Views Gold e referência de monetização
-- [x] Orquestração Step Functions + EventBridge Scheduler
-- [x] Dashboard Streamlit local, validado em quatro seções
-- [ ] Versionar definições completas das views, jobs e máquina de estados para facilitar reprodução
-- [ ] Implementar testes automatizados, monitoramento de falhas e notificações
-- [ ] Adicionar integração/entrega contínua (CI/CD)
-- [ ] Criar infraestrutura como código (IaC)
-- [ ] Ampliar análises: publicadoras, tendências históricas e divergência entre crítica e usuários
-- [ ] Planejar demonstração pública segura e com custo controlado
+### Implementado
+- [x] Ingestão incremental RAWG → S3 Bronze
+- [x] Transformações PySpark → S3 Silver
+- [x] Catálogo de dados com AWS Glue
+- [x] Views analíticas Gold no Amazon Athena
+- [x] Orquestração com AWS Step Functions
+- [x] Agendamento diário com EventBridge Scheduler
+- [x] Dashboard interativo com Streamlit e Plotly
+- [x] Versionamento das definições SQL, Glue e Step Functions
+- [x] Validação manual das camadas Bronze, Silver e Gold
+- [x] Orçamento AWS e alertas de custos configurados
+
+### Próximas melhorias
+- [ ] Implementar testes automatizados
+- [ ] Adicionar CI/CD com GitHub Actions
+- [ ] Provisionar infraestrutura com Terraform ou CloudFormation
+- [ ] Implementar alertas automáticos para falhas do pipeline
+- [ ] Adicionar capturas de tela e demonstração do dashboard
+- [ ] Expandir análises históricas e de publicadoras
+- [ ] Estudar publicação segura do dashboard
 
 ## 👨‍💻 Autor
 
