@@ -124,6 +124,51 @@ Abra `http://localhost:8501` caso o navegador não seja aberto automaticamente.
 
 Os parâmetros opcionais `AWS_REGION`, `ATHENA_WORKGROUP` e `ATHENA_OUTPUT` são explicados em [`dashboard/README.md`](dashboard/README.md). O cache é de **1 hora**, com atualização manual pela interface.
 
+
+## 📸 Demonstração do dashboard
+
+O dashboard foi desenvolvido com Streamlit e Plotly, utilizando consultas SQL no Amazon Athena para analisar os dados processados pelo pipeline AWS.
+
+As capturas abaixo apresentam os resultados da coleta de dezembro de 2026.
+
+### Visão geral
+
+Indicadores gerais da amostra, distribuição de monetização e lançamentos por ano.
+
+![Visão geral do dashboard](docs/images/visao-geral.png)
+
+### Popularidade e abandono
+
+Ranking de jogos por adições às bibliotecas RAWG e proporção de registros marcados como abandonados.
+
+![Popularidade e abandono](docs/images/popularidade-abandono.png)
+
+### Gêneros e desenvolvedoras
+
+Comparação das avaliações médias dos gêneros e das desenvolvedoras presentes na amostra.
+
+![Ranking de gêneros e desenvolvedoras](docs/images/generos-desenvolvedoras.png)
+
+### Monetização
+
+Comparação entre jogos gratuitos, pagos e mistos, considerando avaliações e abandono registrado.
+
+![Análise de monetização](docs/images/monetizacao.png)
+
+<details>
+<summary>Ver tabelas detalhadas das análises</summary>
+
+**Dados individuais dos jogos**
+
+![Tabela de jogos](docs/images/tabela-jogos.png)
+
+**Dados de gêneros e desenvolvedoras**
+
+![Tabelas detalhadas](docs/images/tabelas-detalhadas.png)
+
+</details>
+
+
 ## 📁 Organização do repositório
 
 ```text
