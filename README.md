@@ -128,20 +128,32 @@ Os parâmetros opcionais `AWS_REGION`, `ATHENA_WORKGROUP` e `ATHENA_OUTPUT` são
 
 ```text
 game-analysis/
-├── ingestion/rawg/                     # Cliente RAWG e Lambda
-├── transformation/                    # Scripts PySpark para AWS Glue
+├── ingestion/
+│   └── rawg/                      # Ingestão RAWG e AWS Lambda
+├── transformation/
+│   ├── rawg_silver.py
 │   ├── rawg_silver_incremental.py
 │   └── rawg_developers_silver.py
-├── dashboard/                         # Streamlit + Plotly + SQL da view consolidada
-│   ├── app.py
+├── infra/
+│   ├── glue/                      # Configurações dos jobs Glue
+│   ├── stepfunctions/             # Definição da máquina de estados
+│   └── export-athena-ddl.ps1
+├── sql/
+│   ├── silver/                    # DDL das 3 tabelas Silver
+│   └── gold/                      # DDL das tabelas e views Gold
+├── dashboard/
+│   ├── app.py                     # Interface Streamlit
 │   ├── requirements.txt
 │   ├── README.md
-│   └── sql/create_dashboard_games.sql
-├── reference/monetization/            # CSV de referência classificado
-├── Dockerfile                         # Ambiente local de desenvolvimento
+│   └── sql/
+├── reference/
+│   └── monetization/              # Classificação manual dos jogos
+├── docs/                          # Documentação complementar
+├── tests/                         # Reservado para testes automatizados
+├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
-└── .gitignore
+└── README.md
 ```
 
 ## 🔐 Segurança e custos
