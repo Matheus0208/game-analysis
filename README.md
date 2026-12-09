@@ -45,6 +45,16 @@ A Step Functions coordena as tarefas **em sequência**: coleta RAWG → transfor
 | Gold | Views SQL no Athena + CSV de referência em S3 | Indicadores e classificação de monetização para consumo analítico |
 | Visualização | Streamlit, Plotly e boto3 | Dashboard local com consultas Athena e filtros interativos |
 
+## 📚 Documentação técnica
+
+A documentação detalhada da arquitetura está disponível em:
+
+**[Arquitetura técnica do pipeline](docs/architecture.md)**
+
+O documento apresenta as decisões de engenharia, a organização
+das camadas Bronze, Silver e Gold, o processamento incremental,
+o tratamento de falhas e as estratégias de controle de custos.
+
 ## 🔄 Atualização dos dados
 
 - **Agendamento ativo:** `rawg-pipeline-schedule`, todos os dias às **08:00** no fuso `America/Sao_Paulo`.
