@@ -12,3 +12,5 @@ rawg-streamlit-dashboard/
 
 # Amostras locais
 rawg-details-sample.jsonl
+
+.pytest_cache/
