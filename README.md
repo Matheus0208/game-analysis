@@ -1,5 +1,9 @@
 # 🎮 RAWG Game Analytics | AWS Data Pipeline
 
+
+[![RAWG - Testes Automatizados](https://github.com/Matheus0208/game-analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/Matheus0208/game-analysis/actions/workflows/tests.yml)
+
+
 Pipeline de **Engenharia de Dados em lote** que coleta informações de jogos da [RAWG](https://rawg.io/apidocs), organiza dados no Amazon S3 e disponibiliza indicadores em um dashboard desenvolvido com **Streamlit + Plotly**.
 
 **Status:** pipeline de ingestão e transformação validado, orquestração diária ativa e dashboard local funcional. O projeto continua em evolução, principalmente na automação de testes, infraestrutura como código e ampliação das análises.
@@ -234,8 +238,8 @@ game-analysis/
 - [x] Orçamento AWS e alertas de custos configurados
 
 ### Próximas melhorias
-- [ ] Implementar testes automatizados
-- [ ] Adicionar CI/CD com GitHub Actions
+- [x] Implementar testes automatizados
+- [x] Adicionar CI/CD com GitHub Actions
 - [ ] Provisionar infraestrutura com Terraform ou CloudFormation
 - [ ] Implementar alertas automáticos para falhas do pipeline
 - [ ] Adicionar capturas de tela e demonstração do dashboard
