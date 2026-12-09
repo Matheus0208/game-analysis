@@ -14,3 +14,5 @@ rawg-streamlit-dashboard/
 rawg-details-sample.jsonl
 
 .pytest_cache/
+
+.venv-spark/
