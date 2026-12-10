@@ -6,13 +6,13 @@ O RAWG Game Analytics é um pipeline de Engenharia de Dados em lote, implementad
 
 A arquitetura segue o modelo **Bronze → Silver → Gold**, separando a ingestão, o tratamento e o consumo dos dados.
 
-**Tecnologias:** Python, AWS Lambda, Amazon S3, AWS Glue, PySpark, AWS Step Functions, EventBridge Scheduler, Amazon Athena, Streamlit e Plotly.
+**Tecnologias:** Python, AWS Lambda, Amazon S3, AWS Glue, PySpark, AWS Step Functions, EventBridge Scheduler, EventBridge Rules, Amazon SNS, Amazon Athena, Streamlit, Plotly e pytest.
 
 ## 2. Fluxo de processamento
 
 O pipeline é executado diariamente às 08h, no fuso `America/Sao_Paulo`.
 
-1. **EventBridge Scheduler:** inicia automaticamente a máquina de estados.
+1. **EventBridge Scheduler:** inicia automáticamente a máquina de estados.
 2. **AWS Step Functions:** coordena as etapas de coleta, transformação e atualização do catálogo.
 3. **AWS Lambda:** consulta a API RAWG e salva os dados brutos no Amazon S3.
 4. **AWS Glue (PySpark):** transforma os dados de jogos, gêneros e desenvolvedoras em arquivos Parquet.
@@ -91,7 +91,20 @@ A Step Functions verifica se a Lambda retornou uma lista válida e não vazia an
 
 As partições de jogos e gêneros são atualizadas por meio de consultas `MSCK REPAIR TABLE` no Athena.
 
-Ainda há oportunidades de melhoria, como alertas automáticos para falhas das execuções, testes automatizados e estratégias adicionais de recuperação.
+O monitoramento utiliza EventBridge para identificar execuções
+da Step Functions com status `FAILED`, `TIMED_OUT` ou `ABORTED`,
+encaminhando notificações por Amazon SNS.
+
+O script `scripts/configure_failure_alerts.py` configura os alertas.
+Foram validados o filtro, a regra habilitada, o destino SNS
+e o envio manual de notificações.
+
+O disparo automático após uma falha real ainda não foi testado.
+A entrega de eventos e best effort.
+
+O projeto possui 15 testes automatizados com pytest e CI
+pelo GitHub Actions. A qualidade Gold tambem e verificada
+por `scripts/check_gold_quality.py`.
 
 ## 6. Validação de ponta a ponta
 
@@ -135,9 +148,9 @@ O pipeline está funcional, mas apresenta limitações importantes:
 - A classificação de monetização ainda exige manutenção manual.
 - As métricas de popularidade e abandono representam registros da RAWG, não usuários únicos ou churn real.
 - A infraestrutura está parcialmente documentada em arquivos de configuração, mas ainda não é inteiramente provisionada por código.
-- O projeto ainda não possui uma suíte de testes automatizados nem CI/CD.
+- O projeto possui testes automatizados e CI, mas ainda nao possui deploy automatizado.
 
-As próximas melhorias previstas incluem automação de testes, alertas de falhas, infraestrutura como código, expansão das análises e avaliação de uma forma segura de disponibilizar o dashboard publicamente.
+As próximas melhorias incluem Terraform, ampliação das analises, recuperação automática de falhas e publicação segura do dashboard.
 
 ## 9. Conclusão
 

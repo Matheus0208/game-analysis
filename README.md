@@ -6,7 +6,7 @@
 
 Pipeline de **Engenharia de Dados em lote** que coleta informações de jogos da [RAWG](https://rawg.io/apidocs), organiza dados no Amazon S3 e disponibiliza indicadores em um dashboard desenvolvido com **Streamlit + Plotly**.
 
-**Status:** pipeline de ingestão e transformação validado, orquestração diária ativa e dashboard local funcional. O projeto continua em evolução, principalmente na automação de testes, infraestrutura como código e ampliação das análises.
+**Status:** pipeline AWS com execução diária, dashboard Streamlit, 15 testes automatizados com GitHub Actions, validação de qualidade Gold e monitoramento de falhas por EventBridge + SNS. Infraestrutura como código e análises adicionais seguem em desenvolvimento.
 
 ## 🎯 Objetivo
 
@@ -24,7 +24,9 @@ Transformar registros de jogos em indicadores para investigar:
 ```mermaid
 flowchart TD
     EB[EventBridge Scheduler<br/>Diariamente às 08h — America/Sao_Paulo] --> SF[AWS Step Functions]
-    SF --> L[AWS Lambda — RAWG API]
+    SF --> L[AWS Lambda - RAWG API]
+    SF -.->|falha de execução| EV[EventBridge Rule]
+    EV --> SNS[Amazon SNS - alerta por e-mail]
     L --> B[(S3 Bronze<br/>JSONL: lista e detalhes)]
     B --> G1[AWS Glue — jogos e gêneros]
     G1 --> S1[(S3 Silver<br/>games e game_genres<br/>Parquet por dt)]
@@ -132,9 +134,9 @@ aws sts get-caller-identity
 .\.venv\Scripts\python.exe -m streamlit run .\dashboard\app.py
 ```
 
-Abra `http://localhost:8501` caso o navegador não seja aberto automaticamente.
+Abra `http://localhost:8501` caso o navegador não seja aberto automáticamente.
 
-**Importante:** o dashboard exige as views e as tabelas criadas previamente na conta AWS. O repositório **não provisiona automaticamente a infraestrutura**. Se necessário, execute a view de consolidação em `dashboard/sql/create_dashboard_games.sql` no Athena antes de iniciar o app.
+**Importante:** o dashboard exige as views e as tabelas criadas previamente na conta AWS. O repositório **não provisiona automáticamente a infraestrutura**. Se necessário, execute a view de consolidação em `dashboard/sql/create_dashboard_games.sql` no Athena antes de iniciar o app.
 
 Os parâmetros opcionais `AWS_REGION`, `ATHENA_WORKGROUP` e `ATHENA_OUTPUT` são explicados em [`dashboard/README.md`](dashboard/README.md). O cache é de **1 hora**, com atualização manual pela interface.
 
@@ -208,7 +210,7 @@ game-analysis/
 ├── reference/
 │   └── monetization/              # Classificação manual dos jogos
 ├── docs/                          # Documentação complementar
-├── tests/                         # Reservado para testes automatizados
+??? tests/                         # Testes automatizados com pytest
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
@@ -223,7 +225,26 @@ game-analysis/
 - AWS Lambda, Glue, S3, Athena, Step Functions e EventBridge podem gerar cobranças conforme o uso. A consulta ao Athena e a execução do Glue têm custos independentes do Streamlit.
 - Evitar publicar o aplicativo com credenciais embutidas ou expor uma conta AWS em um serviço de hospedagem pública.
 
-## 🗺️ Roadmap
+## Monitoramento e qualidade dos dados
+
+O pipeline possui monitoramento de falhas por Amazon EventBridge
+e notificações por Amazon SNS.
+
+- **Máquina monitorada:** `rawg-bronze-silver-pipeline`
+- **Estados monitorados:** `FAILED`, `TIMED_OUT` e `ABORTED`
+- **Notificação:** e-mail via Amazon SNS
+- **Configuração:** `scripts/configure_failure_alerts.py`
+- **Validação Gold:** `scripts/check_gold_quality.py`
+- **Testes automatizados:** 15 testes com pytest e GitHub Actions
+
+A configuração do SNS, o filtro de eventos e o envio manual de
+notificações foram validados. A entrega automática após uma falha
+real ainda não foi testada.
+
+Erros tratados internamente podem não gerar alertas.
+A entrega dos eventos ao EventBridge é do tipo best effort.
+
+## Roadmap
 
 ### Implementado
 - [x] Ingestão incremental RAWG → S3 Bronze
@@ -239,10 +260,10 @@ game-analysis/
 
 ### Próximas melhorias
 - [x] Implementar testes automatizados
-- [x] Adicionar CI/CD com GitHub Actions
+- [x] Implementar CI com GitHub Actions
 - [ ] Provisionar infraestrutura com Terraform ou CloudFormation
-- [ ] Implementar alertas automáticos para falhas do pipeline
-- [ ] Adicionar capturas de tela e demonstração do dashboard
+- [x] Configurar alertas de falha com EventBridge + SNS
+- [x] Adicionar capturas de tela e demonstração do dashboard
 - [ ] Expandir análises históricas e de publicadoras
 - [ ] Estudar publicação segura do dashboard
 
