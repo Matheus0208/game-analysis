@@ -37,6 +37,52 @@ resource "aws_cloudwatch_event_target" "failure_email" {
 resource "aws_sns_topic" "pipeline_alerts" {
   name = "rawg-pipeline-alertas"
 
+  policy = jsonencode({
+    Version = "2008-10-17"
+    Id      = "__default_policy_ID"
+
+    Statement = [
+      {
+        Sid    = "__default_statement_ID"
+        Effect = "Allow"
+
+        Principal = {
+          AWS = "*"
+        }
+
+        Action = [
+          "SNS:GetTopicAttributes",
+          "SNS:SetTopicAttributes",
+          "SNS:AddPermission",
+          "SNS:RemovePermission",
+          "SNS:DeleteTopic",
+          "SNS:Subscribe",
+          "SNS:ListSubscriptionsByTopic",
+          "SNS:Publish"
+        ]
+
+        Resource = "arn:aws:sns:us-east-1:640721113748:rawg-pipeline-alertas"
+
+        Condition = {
+          StringEquals = {
+            "AWS:SourceOwner" = "640721113748"
+          }
+        }
+      },
+      {
+        Sid    = "AllowRAWGEventBridgeAlerts"
+        Effect = "Allow"
+
+        Principal = {
+          Service = "events.amazonaws.com"
+        }
+
+        Action   = "sns:Publish"
+        Resource = "arn:aws:sns:us-east-1:640721113748:rawg-pipeline-alertas"
+      }
+    ]
+  })
+
   lifecycle {
     prevent_destroy = true
   }
