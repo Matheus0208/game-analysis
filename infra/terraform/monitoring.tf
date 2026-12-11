@@ -16,3 +16,28 @@ resource "aws_cloudwatch_event_rule" "pipeline_failure" {
     }
   })
 }
+
+resource "aws_cloudwatch_event_target" "failure_email" {
+  rule           = aws_cloudwatch_event_rule.pipeline_failure.name
+  event_bus_name = "default"
+  target_id      = "rawg-failure-email"
+  arn            = "arn:aws:sns:us-east-1:640721113748:rawg-pipeline-alertas"
+
+  input_transformer {
+    input_paths = {
+      execution = "$.detail.executionArn"
+      status    = "$.detail.status"
+      when      = "$.time"
+    }
+
+    input_template = replace(replace(jsonencode("ALERTA - PIPELINE RAWG\nStatus: <status>\nExecucao: <execution>\nHorario UTC: <when>"), "\\u003c", "<"), "\\u003e", ">")
+  }
+}
+
+resource "aws_sns_topic" "pipeline_alerts" {
+  name = "rawg-pipeline-alertas"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
