@@ -270,3 +270,34 @@ A entrega dos eventos ao EventBridge é do tipo best effort.
 ## 👨‍💻 Autor
 
 Desenvolvido por **Matheus**. Repositório: [Matheus0208/game-analysis](https://github.com/Matheus0208/game-analysis).
+
+## Infraestrutura como Código — Terraform
+
+O projeto utiliza Terraform para gerenciar parte da infraestrutura AWS existente.
+
+Recursos gerenciados:
+- AWS Glue: rawg-silver-prod e rawg-developers-prod
+- Amazon EventBridge: regra de monitoramento de falhas e seu target SNS
+- Amazon SNS: topico de alertas e politica de acesso
+
+O estado do Terraform e armazenado em um backend remoto Amazon S3,
+com versionamento, criptografia e bloqueio de estado.
+
+O Terraform foi adotado por importacao de recursos existentes,
+sem recriar ou modificar a infraestrutura de producao.
+
+Escopo da v1.0:
+- Pipeline automatizado Bronze, Silver e Gold
+- Orquestracao com AWS Step Functions
+- Agendamento diario
+- Dashboard Streamlit
+- 15 testes automatizados
+- CI com GitHub Actions
+- Monitoramento de falhas via EventBridge e SNS
+- Gerenciamento parcial da infraestrutura com Terraform
+
+Limitacoes conhecidas:
+- Nem todos os recursos AWS estao gerenciados pelo Terraform.
+- O fluxo automatico de alerta ainda nao foi validado por
+  uma falha real de ponta a ponta.
+- O dashboard e executado localmente.
